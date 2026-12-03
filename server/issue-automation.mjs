@@ -23,7 +23,7 @@ export function setIssueAutomation(s,p,userId,raw){
  const project=s.projects.find(x=>x.id===p&&!x.deletedAt),old=project.issueAutomation||{enabled:false,revision:0};
  if(old.revision!==input.revision)fail(409,'Automation changed; reload before saving');
  if(input.enabled){if(!project.pipelineConnection?.enabled)fail(409,'Connect development repositories first');if(!automationView(s,p).ready)fail(409,'Configure and verify the unattended runner and required repository checks first');}
- project.issueAutomation={enabled:input.enabled,revision:old.revision+1,ownerId:userId,updatedAt:now(),mergePolicy:'after_required_checks'};
+ project.issueAutomation={enabled:input.enabled,revision:old.revision+1,ownerId:userId,updatedAt:now(),mergePolicy:'after_required_checks',closurePolicy:'after_verified_delivery'};
  if(!input.enabled)for(const e of s.issueAutomationEvents||[])if(e.projectId===p)cancelEvent(s,e,'Owner stopped automation');
  project.version=(project.version||0)+1;project.updatedAt=now();
  audit(s,p,userId,input.enabled?'automation.started':'automation.stopped',p,null,{revision:project.issueAutomation.revision});

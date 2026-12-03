@@ -20,7 +20,7 @@ async function call(operation,eventId,runId,body={}){
   const value=await response.json().catch(()=>null),status=Number(value?.status||response.status);
   if(response.ok&&status>=200&&status<300)return value?.body??value;
   if(status===409&&contention(value)&&attempt<3){await new Promise(resolvePromise=>setTimeout(resolvePromise,attempt*250));continue;}
-  throw Error('Pandora bridge rejected '+operation+' with status '+status);
+  const error=Error('Pandora bridge rejected '+operation+' with status '+status);error.status=status;throw error;
  }
  throw Error('Pandora bridge storage contention retry exhausted');
 }
@@ -40,8 +40,16 @@ async function cancelled(){const eventId=assertEventId(option('--event-id')),run
 async function preflight(){const eventId=assertEventId(option('--event-id')),runId=assertRunId(option('--run-id')),body=JSON.parse(await readFile(option('--file'),'utf8'));await call('preflight',eventId,runId,body);}
 async function evidence(){const eventId=assertEventId(option('--event-id')),state=await context(eventId),input=JSON.parse(await readFile(option('--file'),'utf8')),value=await call('evidence',eventId,state.runId,{...state.capability,attachmentId:input.attachmentId}),bytes=decodePinnedGitBlob(value?.file);await secureWrite(resolve(option('--output')),bytes);}
 async function merge(){const eventId=assertEventId(option('--event-id')),state=await context(eventId),result=await call('merge',eventId,state.runId,state.capability);if(result.accepted!==true||!/^[a-f0-9]{40}$/.test(result.mergeSha))throw Error('Merge confirmation missing');const plain=await handoff(eventId);plain.merge=result;await secureWrite(handoffPath(eventId),JSON.stringify(plain));}
-async function verificationStart(){const eventId=assertEventId(option('--event-id')),state=await context(eventId),claimed=parseStartResponse(await call('verification-start',eventId,state.runId,state.capability));await secureWrite(handoffPath(eventId),JSON.stringify({schemaVersion:1,eventId,runId:state.runId,job:claimed.job,expires:claimed.expires}));await secureWrite(capabilityPath(eventId),JSON.stringify(encryptCapability(claimed.capability,config().token)));}
+async function verificationStartOnce(){const eventId=assertEventId(option('--event-id')),state=await context(eventId),claimed=parseStartResponse(await call('verification-start',eventId,state.runId,state.capability));await secureWrite(handoffPath(eventId),JSON.stringify({schemaVersion:1,eventId,runId:state.runId,job:claimed.job,expires:claimed.expires}));await secureWrite(capabilityPath(eventId),JSON.stringify(encryptCapability(claimed.capability,config().token)));}
 
+async function verificationStart(){
+ const eventId=assertEventId(option('--event-id'));
+ for(let attempt=0;attempt<30;attempt++){
+  await status();await callback('renew');
+  try{return await verificationStartOnce();}catch(e){if(e.status!==409||attempt===29)throw e;}
+  await new Promise(r=>setTimeout(r,20000));
+ }
+}
 const commands={preflight,start,status,cancelled,renew:()=>callback('renew'),evidence,report:()=>callback('report',report=>({report})),finish:()=>callback('finish'),publish:()=>callback('publish',value=>publicationProposal(value)),merge,'verification-start':verificationStart};
 if(!commands[command])throw Error('Unknown bridge command');
 await commands[command]();

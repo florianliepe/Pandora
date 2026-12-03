@@ -337,3 +337,13 @@ non-deploying PR validation. Initial CI passed; unique check-run names were requ
 avoid ambiguity in branch protection. meids-app main has no current protection. GitHub's
 current plan rejects protection for the private agent-configs repository. Keep unattended
 merge disabled there; do not make it public or purchase an upgrade implicitly.
+
+## 2026-12-03 event-runner integration
+
+The owner has authorized unattended fix, required-check merge, deployment, and evidence-gated closure. This supersedes the earlier human-merge-only policy for the configured Intellectual Twin automation. Start/Stop remains owner-only; enabling never replays the historical backlog.
+
+Implemented: password-login-compatible event hooks; pinned screenshot downloads into a private ignored evidence directory; original-revision reproduction; exact published-candidate regression/integration/browser reports; required CI wait; independently authorized merge; bounded wait for verified deployment; post-deployment checks; automatic closure and versioned result import only after approved acceptance evidence. Failed or missing evidence produces needs_input feedback, never a passing test result. Stop and superseding evidence revoke execution.
+
+Verified locally: unit/security/runtime suite and browser workspace flow. Live transport preflight 47081340215 and provider preflight 47081346961 passed. Dispatcher ofp0lqwvmT3855da is uploaded inactive.
+
+Activation is NOT complete. The hosted acceptance catalog intentionally rejects post-deployment execution until an authenticated reviewed harness and disposable test identity are supplied. New AI-generated cases are drafts, not automatically approved acceptance tests. KG-008–KG-014 evidence gaps remain blocked. Runner readiness must be refreshed from real callback/provider/cancellation/evidence checks at the installed revision before enabling. No claim of an end-to-end live fix/deployment is made by these transport probes.

@@ -1,3 +1,4 @@
+import {selectDeploymentTargets} from './deployment-worker.mjs';
 import {z} from 'zod/v3';
 import {now,fail,audit} from './domain.mjs';
 import {automationView,eventIsCurrent,cancelEvent} from './issue-automation.mjs';
@@ -50,7 +51,8 @@ export function issueAutomationWorker(s,r){
    if(!s.cases.some(c=>c.issueId===issue.id&&c.projectId===b.projectId&&!c.deletedAt)){e.reason='Awaiting linked test cases';continue;}
    try{
     const job=prepareDelivery(s,b.projectId,e.issueId,p.issueAutomation.ownerId,{repository:e.repository,issueVersion:issue.version,requestId:e.id});
-    queueDelivery(s,b.projectId,job.id,p.issueAutomation.ownerId,job.version);
+    const planned=selectDeploymentTargets(s,b.projectId,job.id,p.issueAutomation.ownerId,{version:job.version,targets:['production_frontend','production_backend','sandbox_frontend']});
+    queueDelivery(s,b.projectId,job.id,p.issueAutomation.ownerId,planned.version);
     const j=s.deliveries.find(j=>j.id===job.id);j.automationEventId=e.id;j.mergePolicy='after_required_checks';j.executionMode='github_actions';
     e.jobId=job.id;e.state='dispatching';e.attempts++;e.updatedAt=now();
     tasks.push({action:'dispatch',eventId:e.id,jobId:e.jobId});

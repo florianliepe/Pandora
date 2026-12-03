@@ -30,7 +30,16 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /runner/
+            /scripts/
+            /package.json
+            /package-lock.json
             /.github/workflows/
+
+      - name: Install trusted evidence runtime
+        run: |
+          npm ci --ignore-scripts
+          node node_modules/@playwright/test/cli.js install --with-deps chromium
+          printf '%s\n' '/.runner/' '/source/' '/node_modules/' >> .git/info/exclude
 
       - name: Validate required configuration
         shell: bash
@@ -84,6 +93,13 @@ jobs:
         run: |
           set -euo pipefail
           npm ci --ignore-scripts
+
+      - name: Reproduce against pinned original revision
+        if: ${{ steps.evidence.outputs.ready == 'true' }}
+        env:
+          PANDORA_BRIDGE_URL: ${{ secrets.PANDORA_BRIDGE_URL }}
+          PANDORA_WORKER_TOKEN: ${{ secrets.PANDORA_WORKER_TOKEN }}
+        run: node runner/execute-phase.mjs --event-id "$EVENT_ID" --phase reproduction
 
       - name: Prepare private prompt
         if: ${{ steps.evidence.outputs.ready == 'true' }}
@@ -140,22 +156,58 @@ jobs:
           PANDORA_WORKER_TOKEN: ${{ secrets.PANDORA_WORKER_TOKEN }}
         run: node runner/bridge.mjs publish --event-id "$EVENT_ID" --file .runner/private/publication-proposal.json
 
-      - name: Record evidence harness prerequisite
+      - name: Test exact published candidate
         if: ${{ steps.evidence.outputs.ready == 'true' }}
-        shell: bash
+        env:
+          PANDORA_BRIDGE_URL: ${{ secrets.PANDORA_BRIDGE_URL }}
+          PANDORA_WORKER_TOKEN: ${{ secrets.PANDORA_WORKER_TOKEN }}
+        run: node runner/execute-phase.mjs --event-id "$EVENT_ID" --phase candidate
+
+      - name: Await required candidate checks
+        if: ${{ steps.evidence.outputs.ready == 'true' }}
+        env:
+          PANDORA_BRIDGE_URL: ${{ secrets.PANDORA_BRIDGE_URL }}
+          PANDORA_WORKER_TOKEN: ${{ secrets.PANDORA_WORKER_TOKEN }}
+        run: node runner/wait-checks.mjs --event-id "$EVENT_ID"
+
+      - name: Merge only independently verified candidate
+        if: ${{ steps.evidence.outputs.ready == 'true' }}
+        env:
+          PANDORA_BRIDGE_URL: ${{ secrets.PANDORA_BRIDGE_URL }}
+          PANDORA_WORKER_TOKEN: ${{ secrets.PANDORA_WORKER_TOKEN }}
+        run: node runner/bridge.mjs merge --event-id "$EVENT_ID"
+
+      - name: Claim verification of delivered revision
+        if: ${{ steps.evidence.outputs.ready == 'true' }}
+        env:
+          PANDORA_BRIDGE_URL: ${{ secrets.PANDORA_BRIDGE_URL }}
+          PANDORA_WORKER_TOKEN: ${{ secrets.PANDORA_WORKER_TOKEN }}
+        run: node runner/bridge.mjs verification-start --event-id "$EVENT_ID"
+
+      - name: Verify functionality on delivered revision
+        if: ${{ steps.evidence.outputs.ready == 'true' }}
+        env:
+          PANDORA_BRIDGE_URL: ${{ secrets.PANDORA_BRIDGE_URL }}
+          PANDORA_WORKER_TOKEN: ${{ secrets.PANDORA_WORKER_TOKEN }}
+        run: node runner/execute-phase.mjs --event-id "$EVENT_ID" --phase post_deployment
+
+      - name: Complete verified delivery
+        if: ${{ steps.evidence.outputs.ready == 'true' }}
         env:
           PANDORA_BRIDGE_URL: ${{ secrets.PANDORA_BRIDGE_URL }}
           PANDORA_WORKER_TOKEN: ${{ secrets.PANDORA_WORKER_TOKEN }}
         run: |
-          printf '%s\n' 'Trusted issue-specific reproduction, regression, integration, and browser harness is not configured; publication remains unmerged.' > .runner/private/needs-input.txt
-          node runner/bridge.mjs finish --event-id "$EVENT_ID" --outcome needs_input --summary-file .runner/private/needs-input.txt
+          printf '%s\n' 'Approved acceptance tests passed on the observed deployed revision.' > .runner/private/completion.txt
+          node runner/bridge.mjs finish --event-id "$EVENT_ID" --outcome ready_for_verification --summary-file .runner/private/completion.txt
 
-      - name: Stop unless trusted evidence and merge callbacks are implemented
-        if: ${{ steps.evidence.outputs.ready == 'true' }}
-        shell: bash
+      - name: Record unsuccessful execution
+        if: ${{ failure() && steps.claim.outcome == 'success' }}
+        env:
+          PANDORA_BRIDGE_URL: ${{ secrets.PANDORA_BRIDGE_URL }}
+          PANDORA_WORKER_TOKEN: ${{ secrets.PANDORA_WORKER_TOKEN }}
         run: |
-          echo "The receiver must implement publish, exact-SHA evidence, merge-readiness, and merged callbacks before automatic merge is enabled." >&2
-          exit 1
+          printf '%s\n' 'Runner stopped before verified completion. Inspect the correlated GitHub run; no successful delivery is claimed.' > .runner/private/failure.txt
+          node runner/bridge.mjs finish --event-id "$EVENT_ID" --outcome needs_input --summary-file .runner/private/failure.txt
 
       - name: Acknowledge requested cancellation
         if: ${{ cancelled() }}
@@ -164,6 +216,3 @@ jobs:
           PANDORA_BRIDGE_URL: ${{ secrets.PANDORA_BRIDGE_URL }}
           PANDORA_WORKER_TOKEN: ${{ secrets.PANDORA_WORKER_TOKEN }}
         run: node runner/bridge.mjs cancelled --event-id "$EVENT_ID" --run-id "$GITHUB_RUN_ID"
-
-      # Deliberately unreachable until the callback/store package implements the documented
-      # evidence and merge attestations. Do not replace this gate with model output or gh exit codes.
