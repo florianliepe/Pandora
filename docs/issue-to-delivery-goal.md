@@ -347,3 +347,9 @@ Implemented: password-login-compatible event hooks; pinned screenshot downloads 
 Verified locally: unit/security/runtime suite and browser workspace flow. Live transport preflight 47081340215 and provider preflight 47081346961 passed. Dispatcher ofp0lqwvmT3855da is uploaded inactive.
 
 Activation is NOT complete. The hosted acceptance catalog intentionally rejects post-deployment execution until an authenticated reviewed harness and disposable test identity are supplied. New AI-generated cases are drafts, not automatically approved acceptance tests. KG-008–KG-014 evidence gaps remain blocked. Runner readiness must be refreshed from real callback/provider/cancellation/evidence checks at the installed revision before enabling. No claim of an end-to-end live fix/deployment is made by these transport probes.
+
+### Test-identity provisioning dependency
+
+Read-only Entra check on 2026-12-03: active tenant 213a6ca3-4808-4047-8aca-814d2cde4474; current operator owns Me.IDs Users (6d05aad5-e0ea-4bc5-84b0-003f43611079). The directory-role membership query returned no active role. Group ownership is not proof of permission to create directory users. No account or group membership was changed.
+
+Administrator handoff: provide a dedicated Me.IDs QA test user in the existing tenant, ordinary MeIDs.User access only, synthetic fixtures only, no owner/admin rights. Proposed UPN: meids-qa-automation@ERANEOS.onmicrosoft.com (not created). Confirm the approved unattended sign-in/session lifecycle under existing MFA/Conditional Access. Deliver credentials through the approved secret store, never chat or Git commits. Provide object ID and secret names to the integration. A separate second test principal and isolated data-plane setup remain necessary for KG-010; one ordinary test user does not close that gap.
