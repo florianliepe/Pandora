@@ -35,6 +35,11 @@ jobs:
             /package-lock.json
             /.github/workflows/
 
+      - name: Set up trusted Node runtime
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.3.0
+        with:
+          node-version: 24
+
       - name: Install trusted evidence runtime
         run: |
           npm ci --ignore-scripts

@@ -353,3 +353,24 @@ Activation is NOT complete. The hosted acceptance catalog intentionally rejects 
 Read-only Entra check on 2026-12-03: active tenant 213a6ca3-4808-4047-8aca-814d2cde4474; current operator owns Me.IDs Users (6d05aad5-e0ea-4bc5-84b0-003f43611079). The directory-role membership query returned no active role. Group ownership is not proof of permission to create directory users. No account or group membership was changed.
 
 Administrator handoff: provide a dedicated Me.IDs QA test user in the existing tenant, ordinary MeIDs.User access only, synthetic fixtures only, no owner/admin rights. Proposed UPN: meids-qa-automation@ERANEOS.onmicrosoft.com (not created). Confirm the approved unattended sign-in/session lifecycle under existing MFA/Conditional Access. Deliver credentials through the approved secret store, never chat or Git commits. Provide object ID and secret names to the integration. A separate second test principal and isolated data-plane setup remain necessary for KG-010; one ordinary test user does not close that gap.
+
+## Entra administrator request — 2026-12-07
+
+Subject: Dedicated Me.IDs QA identities and approved automated test sign-in
+
+Please provision the following cloud-only test identities in tenant 213a6ca3-4808-4047-8aca-814d2cde4474. These are proposed names, not existing accounts:
+
+- Me.IDs QA Automation: meids-qa-automation@ERANEOS.onmicrosoft.com — ordinary functional and regression tests.
+- Me.IDs QA Isolation B: meids-qa-isolation-b@ERANEOS.onmicrosoft.com — separate principal for KG-010 isolation tests, only after the isolated test environment is available.
+
+Use direct membership in Me.IDs Users, object ID 6d05aad5-e0ea-4bc5-84b0-003f43611079, and confirm the existing enterprise application's MeIDs.User assignment is effective. Do not assign owner, directory-administrator, subscription or PostgreSQL-administrator roles. Synthetic fixtures and explicit test-twin access only; no sharing of existing customer or employee twins. No mailbox is required by these tests; please confirm any applicable Entra licensing requirements.
+
+Initial approved sign-in: the dedicated user completes the application's existing browser OIDC login and required MFA. The test operator then provisions a short-lived target-specific session through the protected GitHub environment secret store. Proposed secrets are MEIDS_E2E_SESSION_PRODUCTION and MEIDS_E2E_SESSION_SANDBOX; only application-origin state is included. Principal object ID is supplied separately as configuration. Never send passwords, cookies or tokens through chat, email or Git commits. The runner must verify the live signed-in principal before tests; stored metadata alone is not proof of authentication. Expired/revoked sessions block tests and never trigger password retries or an MFA bypass.
+
+This bootstrap approach supports unattended execution only during the approved session lifetime (technical maximum eight hours, shorter tenant policy wins). It is not a permanent unattended sign-in solution. For continuous operation, please confirm an approved session-renewal/runner design and applicable Conditional Access controls, device/network requirements and reauthentication interval. Do not introduce a blanket MFA exception. App-only credentials cannot substitute for end-user browser and two-principal authorization tests.
+
+Please return user object IDs, effective app-role/group assignment, approved test origins, authentication/session policy, responsible account owner and revocation/rotation procedure. Deliver initial credential setup through the established secure channel. Florian Liepe sponsors the QA identities. No tenant-wide permission elevation for the development agent is requested.
+
+References: https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth-ropc and https://learn.microsoft.com/en-us/entra/identity/users/groups-saasapps .
+
+Independent integration progress: Node 24 is now configured before trusted runtime dependency installation. Added a unit-tested session contract bound to tenant, principal, exact HTTPS target, host-scoped secure cookies and bounded expiry. This validator is prepared for the authenticated harness; it is not yet a live sign-in implementation and does not change readiness or close KG evidence gaps.
