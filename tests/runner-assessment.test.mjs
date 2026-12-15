@@ -5,6 +5,13 @@ import {readFileSync} from 'node:fs';
 test('resume only a correlated unchanged candidate before any merge attempt',()=>{
  const job={repository:'florianliepe/meids-app',baseBranch:'main',deploymentPlan:{targets:['production_frontend']},snapshot:{tests:[{id:'login',version:1,reviewStatus:'approved',title:'[AUTO:MEIDS-LOGIN-STATUS-V1] login'}]},publication:{state:'completed',headSha:'a'.repeat(40),pullNumber:131},pullRequest:{number:131},pullObservation:{correlationVerified:true,headSha:'a'.repeat(40)}};
  assert.equal(assessEvidence(job).ready,true);
+ const mergeSha='c'.repeat(40);
+ const verified={...job,executionPhase:'verification',mergeAttempt:{state:'completed',headSha:job.publication.headSha,pullNumber:131,mergeSha},pullObservation:{...job.pullObservation,merged:true,mergeSha},verificationBasis:{targets:[{targetId:'production_frontend',verified:true,commit:mergeSha}]}};
+ assert.equal(assessEvidence(verified,'post_deployment').ready,true);
+ assert.equal(assessEvidence(verified,'candidate').ready,false);
+ assert.equal(assessEvidence(verified).ready,false);
+ verified.verificationBasis.targets[0].commit='d'.repeat(40);
+ assert.equal(assessEvidence(verified,'post_deployment').ready,false);
  assert.equal(assessEvidence({...job,mergeAttempt:{state:'submitted'}}).ready,false);
  assert.equal(assessEvidence({...job,pullObservation:{...job.pullObservation,headSha:'b'.repeat(40)}}).ready,false);
 });
