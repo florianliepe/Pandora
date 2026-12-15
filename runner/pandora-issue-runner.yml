@@ -124,7 +124,9 @@ jobs:
         run: |
           sudo useradd --create-home --shell /bin/bash pandora-codex
           sudo chown -R pandora-codex:pandora-codex source
-          sudo install -o pandora-codex -m 0400 .runner/private/prompt.txt /tmp/pandora-prompt.txt
+          # The action reads the prompt before it switches to the sandbox user.
+          install -m 0400 .runner/private/prompt.txt "$RUNNER_TEMP/pandora-prompt.txt"
+          test -r "$RUNNER_TEMP/pandora-prompt.txt"
           git config --global --add safe.directory "$GITHUB_WORKSPACE/source"
 
       - name: Implement bounded candidate
@@ -137,7 +139,7 @@ jobs:
           permission-profile: ":workspace"
           safety-strategy: unprivileged-user
           codex-user: pandora-codex
-          prompt-file: /tmp/pandora-prompt.txt
+          prompt-file: ${{ runner.temp }}/pandora-prompt.txt
           effort: high
 
       - name: Confirm current event and renew claim
