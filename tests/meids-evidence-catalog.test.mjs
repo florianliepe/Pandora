@@ -21,7 +21,7 @@ function handoff(overrides = {}) {
 }
 
 test("catalog exposes only reviewed fixed Me.IDs automation classes", () => {
-  assert.deepEqual(supportedAutomationCodes(), ["MEIDS-GRAPH-RELATION-CONTRACT-V1"]);
+  assert.deepEqual(supportedAutomationCodes(), ["MEIDS-LOGIN-STATUS-V1","MEIDS-GRAPH-RELATION-CONTRACT-V1"]);
 });
 
 test("catalog maps the pinned case identity to fixed regression, integration and browser tests", () => {

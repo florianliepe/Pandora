@@ -16,4 +16,9 @@ if(!changes.length)throw Error('No candidate files were proposed');
 const files=[],decoder=new TextDecoder('utf-8',{fatal:true});
 for(const change of changes){if(change.operation==='delete'){files.push({path:change.path,content:null});continue;}const stage=git('ls-files','--stage','--',change.path).toString().trim();if(stage&&stage.split(/\s/,1)[0]!=='100644')throw Error('Executable, linked and special files require manual publication review');const path=resolve(root,change.path),info=await lstat(path);if(!info.isFile()||info.isSymbolicLink())throw Error('Only regular files can be proposed');const resolved=await realpath(path),rel=relative(await realpath(root),resolved);if(rel.startsWith('..')||isAbsolute(rel))throw Error('Publication file escapes source checkout');const bytes=await readFile(resolved);let content;try{content=decoder.decode(bytes);}catch{throw Error('Binary files require manual publication review');}files.push({path:change.path,content});}
 const proposal=publicationProposal({baseSha:state.job.baseSha,files});
+if(state.job.snapshot?.tests?.some(t=>t.title.startsWith('[AUTO:MEIDS-LOGIN-STATUS-V1] '))){
+ const original=git('show',state.job.baseSha+':frontend/index.html').toString('utf8');
+ const expected=original.replace('<p id="loginStateCopy">','<p id="loginStateCopy" role="status" aria-live="polite">');
+ if(expected===original||files.length!==1||files[0].path!=='frontend/index.html'||files[0].content!==expected)throw Error('Login status patch outside reviewed scope');
+}
 await writeFile(output,JSON.stringify(proposal),{mode:0o600});

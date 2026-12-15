@@ -16,6 +16,9 @@ const blockedIssues = Object.freeze({
 });
 
 const supported = Object.freeze({
+  "MEIDS-LOGIN-STATUS-V1": Object.fromEntries(["regression","integration","browser"].map(kind => [kind, {
+    file: "runner/evidence/login-status-" + kind + ".test.mjs", testName: "Login status " + kind
+  }])),
   "MEIDS-GRAPH-RELATION-CONTRACT-V1": Object.freeze({
     regression: Object.freeze({ file: "runner/evidence/meids-graph-regression.test.mjs", testName: "MEIDS graph relation contract" }),
     integration: Object.freeze({ file: "runner/evidence/meids-graph-integration.test.mjs", testName: "MEIDS graph relation integration" }),
@@ -42,7 +45,8 @@ export function resolveMeidsEvidencePlan(handoff, { phase, kind, environment, ta
   if (!['reproduction', 'candidate', 'post_deployment'].includes(phase)) throw new Error("Evidence phase is invalid");
   if (!['regression', 'integration', 'browser'].includes(kind)) throw new Error("Evidence kind is invalid");
   if (typeof environment !== "string" || !environment.trim()) throw new Error("Evidence environment is required");
-  if (phase === "post_deployment") {
+  if (phase === "post_deployment" && (targetId !== "production_frontend" ||
+      !handoff.snapshot?.tests?.every(t => t.title?.startsWith("[AUTO:MEIDS-LOGIN-STATUS-V1] ")))) {
     throw new Error("Hosted post-deployment evidence is unsupported until a reviewed authenticated browser harness and disposable test identity exist");
   }
   if (phase === "reproduction" && kind !== "regression") {

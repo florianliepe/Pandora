@@ -72,6 +72,12 @@ jobs:
         shell: bash
         run: sleep 300
 
+      - name: Verify live login integration and evidence mapping
+        if: ${{ inputs.mode == 'evidence' }}
+        env:
+          PANDORA_TARGET_URL: https://victorious-flower-0f10a8303.6.azurestaticapps.net/build-info.json
+        run: node --test runner/evidence/login-status-integration.test.mjs runner/evidence/catalog-check.test.mjs
+
       - name: Record completed preflight
         if: ${{ success() && inputs.mode != 'cancellation' }}
         shell: bash

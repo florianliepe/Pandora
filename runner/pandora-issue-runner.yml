@@ -119,6 +119,14 @@ jobs:
           PANDORA_WORKER_TOKEN: ${{ secrets.PANDORA_WORKER_TOKEN }}
         run: node runner/bridge.mjs renew --event-id "$EVENT_ID"
 
+      - name: Isolate application workspace from trusted handoff
+        if: ${{ steps.evidence.outputs.ready == 'true' }}
+        run: |
+          sudo useradd --create-home --shell /bin/bash pandora-codex
+          sudo chown -R pandora-codex:pandora-codex source
+          sudo install -o pandora-codex -m 0400 .runner/private/prompt.txt /tmp/pandora-prompt.txt
+          git config --global --add safe.directory "$GITHUB_WORKSPACE/source"
+
       - name: Implement bounded candidate
         if: ${{ steps.evidence.outputs.ready == 'true' }}
         timeout-minutes: 10
@@ -127,8 +135,9 @@ jobs:
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
           working-directory: source
           permission-profile: ":workspace"
-          prompt-file: ../.runner/private/prompt.txt
-          output-file: ../.runner/private/codex-final.txt
+          safety-strategy: unprivileged-user
+          codex-user: pandora-codex
+          prompt-file: /tmp/pandora-prompt.txt
           effort: high
 
       - name: Confirm current event and renew claim
