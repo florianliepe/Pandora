@@ -1388,6 +1388,205 @@
         840,
         2160
       ]
+    },
+    {
+      "id": "receipt-conflict-3",
+      "name": "Receipt conflict 3",
+      "type": "n8n-nodes-base.code",
+      "parameters": {
+        "jsCode": "const b=$json.body;const retry=$json.status===409&&(b?.code==='storage_lease_contention'||['Unable to save project data. Reload before retrying.','Session save conflict. Please retry.'].includes(b?.error));return [{json:retry?{retry:'yes'}:$json}];"
+      },
+      "typeVersion": 2,
+      "position": [
+        1120,
+        2160
+      ]
+    },
+    {
+      "id": "retry-receipt-3",
+      "name": "Retry receipt 3",
+      "type": "n8n-nodes-base.if",
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "Retry receipt 3",
+              "leftValue": "={{ String($json.retry || '') }}",
+              "rightValue": "yes",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        2400
+      ]
+    },
+    {
+      "id": "delay-receipt-3",
+      "name": "Delay receipt 3",
+      "type": "n8n-nodes-base.wait",
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 3,
+        "unit": "seconds"
+      },
+      "typeVersion": 1.1,
+      "position": [
+        280,
+        2400
+      ]
+    },
+    {
+      "id": "save-receipt-3",
+      "name": "Save receipt 3",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "KblOJCQpInwzyg1a"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "path": "/automation/issues/merge-complete",
+            "method": "POST",
+            "body": "={{ $('Prepare merge confirmation').first().json }}"
+          },
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "typeVersion": 1.2,
+      "position": [
+        560,
+        2400
+      ]
+    },
+    {
+      "id": "receipt-conflict-8",
+      "name": "Receipt conflict 8",
+      "type": "n8n-nodes-base.code",
+      "parameters": {
+        "jsCode": "const b=$json.body;const retry=$json.status===409&&(b?.code==='storage_lease_contention'||['Unable to save project data. Reload before retrying.','Session save conflict. Please retry.'].includes(b?.error));return [{json:retry?{retry:'yes'}:$json}];"
+      },
+      "typeVersion": 2,
+      "position": [
+        840,
+        2400
+      ]
+    },
+    {
+      "id": "retry-receipt-8",
+      "name": "Retry receipt 8",
+      "type": "n8n-nodes-base.if",
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "Retry receipt 8",
+              "leftValue": "={{ String($json.retry || '') }}",
+              "rightValue": "yes",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "typeVersion": 2.2,
+      "position": [
+        1120,
+        2400
+      ]
+    },
+    {
+      "id": "delay-receipt-8",
+      "name": "Delay receipt 8",
+      "type": "n8n-nodes-base.wait",
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 8,
+        "unit": "seconds"
+      },
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        2640
+      ]
+    },
+    {
+      "id": "save-receipt-8",
+      "name": "Save receipt 8",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "KblOJCQpInwzyg1a"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "path": "/automation/issues/merge-complete",
+            "method": "POST",
+            "body": "={{ $('Prepare merge confirmation').first().json }}"
+          },
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "typeVersion": 1.2,
+      "position": [
+        280,
+        2640
+      ]
+    },
+    {
+      "id": "finish-merge-receipt",
+      "name": "Finish merge receipt",
+      "type": "n8n-nodes-base.code",
+      "parameters": {
+        "jsCode": "if($json.status===409&&$json.body?.code==='storage_lease_contention')return [{json:{status:409,body:{code:'merge_receipt_pending',error:'Reconcile the submitted merge before proceeding.'}}}];return [{json:$json}];"
+      },
+      "typeVersion": 2,
+      "position": [
+        560,
+        2640
+      ]
     }
   ],
   "connections": {
@@ -1944,6 +2143,119 @@
       ]
     },
     "Record confirmed merge": {
+      "main": [
+        [
+          {
+            "node": "Receipt conflict 3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Receipt conflict 3": {
+      "main": [
+        [
+          {
+            "node": "Retry receipt 3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retry receipt 3": {
+      "main": [
+        [
+          {
+            "node": "Delay receipt 3",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return no-store JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delay receipt 3": {
+      "main": [
+        [
+          {
+            "node": "Save receipt 3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save receipt 3": {
+      "main": [
+        [
+          {
+            "node": "Receipt conflict 8",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Receipt conflict 8": {
+      "main": [
+        [
+          {
+            "node": "Retry receipt 8",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retry receipt 8": {
+      "main": [
+        [
+          {
+            "node": "Delay receipt 8",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return no-store JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delay receipt 8": {
+      "main": [
+        [
+          {
+            "node": "Save receipt 8",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save receipt 8": {
+      "main": [
+        [
+          {
+            "node": "Finish merge receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Finish merge receipt": {
       "main": [
         [
           {

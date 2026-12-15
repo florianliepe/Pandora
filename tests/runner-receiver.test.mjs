@@ -21,3 +21,16 @@ test('receiver requires store authorization before exact-SHA GitHub mutation and
  assert.equal(node('Record confirmed merge').parameters.workflowInputs.value.path,'/automation/issues/merge-complete');
  assert.equal(w.connections['Authorize request'].main[0][0].node,'Request authorized');
 });
+test('receipt conflicts retry only the confirmed receipt and never authorize another PUT',()=>{
+ const conflict={status:409,body:{code:'storage_lease_contention'}};
+ for(const n of [3,8]){
+  const check='Receipt conflict '+n;
+  assert.equal(execute(check,conflict)[0].json.retry,'yes');
+  for(const response of [{status:409,body:{error:'Authorization revoked'}},{status:200,body:{accepted:true}}])assert.deepEqual(execute(check,response)[0].json,response);
+  const retry=node('Save receipt '+n);
+  assert.equal(retry.parameters.workflowInputs.value.path,'/automation/issues/merge-complete');
+  assert.match(retry.parameters.workflowInputs.value.body,/Prepare merge confirmation/);
+  assert.equal(w.connections['Delay receipt '+n].main[0][0].node,retry.name);
+ }
+ assert.equal(execute('Finish merge receipt',conflict)[0].json.body.code,'merge_receipt_pending');
+});

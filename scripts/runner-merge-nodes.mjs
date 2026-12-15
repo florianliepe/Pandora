@@ -24,5 +24,17 @@ export function addRunnerMergeNodes({node,code,github,store,edge,connections}){
  store('Record confirmed merge','/automation/issues/merge-complete','={{ $json }}');
  connections['Authorize request']={main:[]};edge('Authorize request','Request authorized');edge('Request authorized','Merge requested',0);edge('Request authorized','Return no-store JSON',1);edge('Merge requested','Validate prepared merge',0);edge('Merge requested','Cancellation requested',1);
  const path=['Validate prepared merge','Read merge PR','Check merge PR response','Read enforced protection','Check protection response','Read exact head checks','Check head checks response','Read merge base','Prepare merge observations','Authorize exact merge','Validate merge authorization','Consume merge authorization','Validate consumed merge','Merge exact revision','Check merge submission','Read merged PR','Prepare merge confirmation','Record confirmed merge','Return no-store JSON'];
- for(let i=1;i<path.length;i++)edge(path[i-1],path[i]);
+ for(let i=1;i<path.length-1;i++)edge(path[i-1],path[i]);
+ // Only retry the independently observed receipt. Never return to the merge PUT.
+ let last='Record confirmed merge';
+ for(const seconds of [3,8]){
+  const check='Receipt conflict '+seconds,branch='Retry receipt '+seconds,wait='Delay receipt '+seconds,retry='Save receipt '+seconds;
+  code(check,`const b=$json.body;const retry=$json.status===409&&(b?.code==='storage_lease_contention'||['Unable to save project data. Reload before retrying.','Session save conflict. Please retry.'].includes(b?.error));return [{json:retry?{retry:'yes'}:$json}];`);
+  condition(branch,"={{ String($json.retry || '') }}",'yes');
+  node(wait,'n8n-nodes-base.wait',{resume:'timeInterval',amount:seconds,unit:'seconds'},1.1);
+  store(retry,'/automation/issues/merge-complete',"={{ $('Prepare merge confirmation').first().json }}");
+  edge(last,check);edge(check,branch);edge(branch,wait,0);edge(branch,'Return no-store JSON',1);edge(wait,retry);last=retry;
+ }
+ code('Finish merge receipt',`if($json.status===409&&$json.body?.code==='storage_lease_contention')return [{json:{status:409,body:{code:'merge_receipt_pending',error:'Reconcile the submitted merge before proceeding.'}}}];return [{json:$json}];`);
+ edge(last,'Finish merge receipt');edge('Finish merge receipt','Return no-store JSON');
 }
