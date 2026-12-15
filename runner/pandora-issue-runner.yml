@@ -107,12 +107,12 @@ jobs:
         run: node runner/execute-phase.mjs --event-id "$EVENT_ID" --phase reproduction
 
       - name: Prepare private prompt
-        if: ${{ steps.evidence.outputs.ready == 'true' }}
+        if: ${{ steps.evidence.outputs.ready == 'true' && steps.evidence.outputs.resume != 'true' }}
         shell: bash
         run: node runner/prepare-prompt.mjs --event-id "$EVENT_ID" --output .runner/private/prompt.txt
 
       - name: Renew claim before model execution
-        if: ${{ steps.evidence.outputs.ready == 'true' }}
+        if: ${{ steps.evidence.outputs.ready == 'true' && steps.evidence.outputs.resume != 'true' }}
         shell: bash
         env:
           PANDORA_BRIDGE_URL: ${{ secrets.PANDORA_BRIDGE_URL }}
@@ -120,7 +120,7 @@ jobs:
         run: node runner/bridge.mjs renew --event-id "$EVENT_ID"
 
       - name: Isolate application workspace from trusted handoff
-        if: ${{ steps.evidence.outputs.ready == 'true' }}
+        if: ${{ steps.evidence.outputs.ready == 'true' && steps.evidence.outputs.resume != 'true' }}
         run: |
           sudo useradd --create-home --shell /bin/bash pandora-codex
           sudo install -d -o pandora-codex -m 0700 /tmp/pandora-candidate
@@ -131,7 +131,7 @@ jobs:
           test -r "$RUNNER_TEMP/pandora-prompt.txt"
 
       - name: Implement bounded candidate
-        if: ${{ steps.evidence.outputs.ready == 'true' }}
+        if: ${{ steps.evidence.outputs.ready == 'true' && steps.evidence.outputs.resume != 'true' }}
         timeout-minutes: 10
         uses: openai/codex-action@c05cfd74ad95c626cdf05c6685e62becc3bf7813
         with:
@@ -144,7 +144,7 @@ jobs:
           effort: high
 
       - name: Confirm current event and renew claim
-        if: ${{ steps.evidence.outputs.ready == 'true' }}
+        if: ${{ steps.evidence.outputs.ready == 'true' && steps.evidence.outputs.resume != 'true' }}
         shell: bash
         env:
           PANDORA_BRIDGE_URL: ${{ secrets.PANDORA_BRIDGE_URL }}
@@ -154,7 +154,7 @@ jobs:
           node runner/bridge.mjs renew --event-id "$EVENT_ID"
 
       - name: Verify candidate policy
-        if: ${{ steps.evidence.outputs.ready == 'true' }}
+        if: ${{ steps.evidence.outputs.ready == 'true' && steps.evidence.outputs.resume != 'true' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -163,14 +163,14 @@ jobs:
           node runner/verify-source.mjs diff --event-id "$EVENT_ID" --root source
 
       - name: Prepare bounded source publication proposal
-        if: ${{ steps.evidence.outputs.ready == 'true' }}
+        if: ${{ steps.evidence.outputs.ready == 'true' && steps.evidence.outputs.resume != 'true' }}
         shell: bash
         run: |
           set -euo pipefail
           node runner/prepare-publication.mjs --event-id "$EVENT_ID" --root source --output .runner/private/publication-proposal.json
 
       - name: Request constrained trusted publication
-        if: ${{ steps.evidence.outputs.ready == 'true' }}
+        if: ${{ steps.evidence.outputs.ready == 'true' && steps.evidence.outputs.resume != 'true' }}
         shell: bash
         env:
           PANDORA_BRIDGE_URL: ${{ secrets.PANDORA_BRIDGE_URL }}

@@ -7,6 +7,10 @@ import {resolveMeidsEvidencePlan} from './evidence/meids-catalog.mjs';
 
 export function assessEvidence(job){
  try{
+  if(job.publication && (job.publication.state!=='completed'||job.mergeAttempt||
+     !job.pullObservation?.correlationVerified||job.pullObservation.stale||
+     job.pullObservation.headSha!==job.publication.headSha||job.pullRequest?.number!==job.publication.pullNumber||
+     job.pullObservation.merged)) throw Error('Published candidate cannot be resumed safely');
   resolveMeidsEvidencePlan(job,{phase:'reproduction',kind:'regression',environment:'isolated-meids'});
   for(const kind of ['regression','integration','browser'])resolveMeidsEvidencePlan(job,{phase:'candidate',kind,environment:'isolated-meids'});
   if(!job.deploymentPlan?.targets?.length)throw Error('Reviewed deployment targets are not configured');
@@ -22,7 +26,7 @@ async function main(){
   await writeFile(summary,'Trusted acceptance harness unavailable: '+result.reason,{mode:0o600});
   execFileSync(process.execPath,[fileURLToPath(new URL('./bridge.mjs',import.meta.url)),'finish','--event-id',eventId,'--outcome','needs_input','--summary-file',summary],{stdio:['ignore','ignore','pipe']});
  }
- if(process.env.GITHUB_OUTPUT)await writeFile(process.env.GITHUB_OUTPUT,'ready='+result.ready+'\n',{flag:'a'});
+ if(process.env.GITHUB_OUTPUT)await writeFile(process.env.GITHUB_OUTPUT,'ready='+result.ready+'\nresume='+Boolean(state.job.publication)+'\n',{flag:'a'});
  else console.log(JSON.stringify({ready:result.ready}));
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))await main();
