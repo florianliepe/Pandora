@@ -15,7 +15,8 @@ node('Debounce','n8n-nodes-base.wait',{amount:35,unit:'seconds'},1.1,{webhookId:
 store('Claim dispatch tasks','/automation/issues/tasks',`={{ {projectId:'${projectId}'} }}`);
 code('Expand tasks',`if($json.status!==200)return [];return ($json.body.tasks||[]).map(t=>({json:t,pairedItem:{item:0}}));`);
 node('Dispatch or cancel','n8n-nodes-base.if',{conditions:{options:{caseSensitive:true,typeValidation:'strict',version:2},conditions:[{id:'dispatch',leftValue:'={{ $json.action }}',rightValue:'dispatch',operator:{type:'string',operation:'equals'}}],combinator:'and'},options:{}},2.2);
-http('Dispatch private runner','POST',repo+'/actions/workflows/pandora-issue-runner.yml/dispatches',`={{ {ref:'main',inputs:{event_id:$json.eventId}} }}`);
+http('Dispatch private runner','POST',repo+'/actions/workflows/pandora-issue-runner.yml/dispatches',`={{ {ref:'main',inputs:{event_id:$json.eventId} } }}`);
+nodes.at(-1).parameters.options.response.response.responseFormat='text';
 store('Record dispatch','/automation/issues/dispatched',`={{ {projectId:'${projectId}',eventId:$('Expand tasks').item.json.eventId,accepted:$json.statusCode===204} }}`);
 http('Find event runs','GET',repo+'/actions/workflows/pandora-issue-runner.yml/runs?event=workflow_dispatch&per_page=100');
 code('Match cancellation',`const task=$('Expand tasks').item.json;if($json.statusCode!==200)return [];const runs=($json.body.workflow_runs||[]).filter(r=>r.display_title==='Pandora issue '+task.eventId&&r.event==='workflow_dispatch');if(!runs.length)return [];if(runs.every(r=>r.status==='completed'))return [{json:{complete:true,eventId:task.eventId,disposition:runs.every(r=>r.conclusion==='cancelled')?'cancelled':'finished'},pairedItem:{item:0}}];return runs.filter(r=>r.status!=='completed').map(r=>({json:{complete:false,eventId:task.eventId,runId:r.id},pairedItem:{item:0}}));`);

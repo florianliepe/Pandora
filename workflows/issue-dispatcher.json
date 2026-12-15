@@ -184,14 +184,14 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ {ref:'main',inputs:{event_id:$json.eventId}} }}",
+        "jsonBody": "={{ {ref:'main',inputs:{event_id:$json.eventId} } }}",
         "options": {
           "timeout": 20000,
           "response": {
             "response": {
               "fullResponse": true,
               "neverError": true,
-              "responseFormat": "json"
+              "responseFormat": "text"
             }
           }
         }
