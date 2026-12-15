@@ -34,7 +34,7 @@ export function recordIssueEvent(s,issue,actor,kind,before){
  if(!['created','updated','screenshot'].includes(kind)||actor==='automation'||actor==='codex-local'||actor==='codex-runner')return;
  if(kind==='updated'&&!triggerFields.some(k=>before?.[k]!==issue[k]))return;
  const project=s.projects.find(p=>p.id===issue.projectId&&!p.deletedAt),config=project?.issueAutomation;
- if(!config?.enabled||issue.deletedAt||['verified','closed'].includes(issue.status))return;
+ if(!config?.enabled||(config.pilotIssueId&&config.pilotIssueId!==issue.id)||issue.deletedAt||['verified','closed'].includes(issue.status))return;
  const events=s.issueAutomationEvents??=[];
  for(const e of events)if(e.projectId===issue.projectId&&e.issueId===issue.id&&!terminal.has(e.state))cancelEvent(s,e,'Superseded by changed issue evidence');
  const event={id:id(),projectId:issue.projectId,issueId:issue.id,actor,kind,state:'pending',generation:config.revision,evidenceRevision:issue.evidenceRevision||1,createdAt:now(),updatedAt:now(),notBefore:Date.now()+30000,attempts:0,repository:automationRepository};
@@ -42,5 +42,6 @@ export function recordIssueEvent(s,issue,actor,kind,before){
 }
 export function eventIsCurrent(s,e){
  const p=s.projects.find(p=>p.id===e.projectId&&!p.deletedAt),i=s.issues.find(i=>i.id===e.issueId&&i.projectId===e.projectId&&!i.deletedAt);
+ if(p?.issueAutomation?.pilotIssueId&&p.issueAutomation.pilotIssueId!==e.issueId)return false;
  return !!p?.issueAutomation?.enabled&&s.members.some(m=>m.projectId===e.projectId&&m.userId===p.issueAutomation.ownerId&&m.role==='owner')&&p.issueAutomation.revision===e.generation&&!!i&&!['verified','closed'].includes(i.status)&&(i.evidenceRevision||1)===e.evidenceRevision;
 }

@@ -5,6 +5,18 @@ import {emptyState} from '../server/store.mjs';
 import {setIssueAutomation,recordIssueEvent,automationView} from '../server/issue-automation.mjs';
 import {issueAutomationWorker} from '../server/issue-automation-worker.mjs';
 import {deliveryWorker} from '../server/delivery-worker.mjs';
+test('pilot ignores ordinary tickets and pins production login checks to the frontend',()=>{
+ const {s,p,i,call}=setup();
+ setIssueAutomation(s,p,'owner',{enabled:true,revision:0});
+ s.projects[0].issueAutomation.pilotIssueId=i.id;
+ recordIssueEvent(s,{...i,id:randomUUID()},'owner','created');
+ assert.equal(s.issueAutomationEvents?.length||0,0);
+ Object.assign(s.cases[0],{title:'[AUTO:MEIDS-LOGIN-STATUS-V1] login',reviewStatus:'approved'});
+ recordIssueEvent(s,i,'owner','created');
+ s.issueAutomationEvents[0].notBefore=0;
+ assert.equal(call('tasks').tasks.length,1);
+ assert.deepEqual(s.deliveries[0].deploymentPlan.targets,['production_frontend']);
+});
 function publicationSetup(){const x=setup(),{s,p,i,call}=x;setIssueAutomation(s,p,'owner',{enabled:true,revision:0});recordIssueEvent(s,i,'owner','created');const e=s.issueAutomationEvents[0];e.notBefore=0;call('tasks');const c=call('start',{eventId:e.id,runId:42});return {...x,e,b:{...c.capability,eventId:e.id,runId:42,baseSha:'a'.repeat(40),files:[{path:'backend/test.js',content:'export const answer=42;'}]}};}
 function mergeSetup(){const x=publicationSetup(),{s,b,e}=x,j=s.deliveries[0],head='b'.repeat(40);j.snapshot.tests.forEach(t=>t.reviewStatus='approved');j.publication={state:'completed',pullNumber:24,headSha:head};j.pullRequest={number:24,revision:1,requestedAt:new Date().toISOString()};j.pullObservation={correlationVerified:true,headSha:head,observedAt:new Date().toISOString()};j.deploymentPlan={targets:['sandbox_frontend'],revision:1};j.testReports=[{phase:'reproduction',commit:j.baseSha,tests:[{result:'failed'}]},...['regression','integration','browser'].map(kind=>({phase:'candidate',kind,commit:head,completedAt:new Date().toISOString(),exitCode:0,tests:j.snapshot.tests.map(t=>({caseId:t.id,caseVersion:t.version,result:'passed'}))}))];const {baseSha,files,...cap}=b;const pull={number:24,head:{sha:head,ref:'pandora/'+e.id,repo:{full_name:j.repository}},base:{sha:j.baseSha,ref:'main',repo:{full_name:j.repository}},state:'open',merged:false,draft:false,mergeable:true,mergeable_state:'clean',body:'Pandora-Delivery: '+j.id};const names=['Me.IDs pull request validation','validate'];return {...x,j,cap,proof:{...cap,observedAt:new Date().toISOString(),mainSha:j.baseSha,pull,protection:{enforce_admins:{enabled:true},required_status_checks:{strict:true,checks:names.map(context=>({context,app_id:15368})),contexts:names}},checks:{total_count:2,check_runs:names.map((name,i)=>({id:i+1,name,head_sha:head,app:{id:15368},status:'completed',conclusion:'success'}))}}};}
 test('automatic merge requires complete pinned evidence and independent exact-head required checks',()=>{const {call,cap,proof,j}=mergeSetup();assert.equal(call('merge-prepare',cap).merge.headSha,j.publication.headSha);for(const patch of [{mainSha:'c'.repeat(40)},{observedAt:'2000-01-01T00:00:00Z'},{pull:{...proof.pull,draft:true}},{pull:{...proof.pull,head:{...proof.pull.head,sha:'c'.repeat(40)}}},{protection:{...proof.protection,enforce_admins:{enabled:false}}},{checks:{...proof.checks,total_count:3}},{checks:{...proof.checks,check_runs:proof.checks.check_runs.map(c=>({...c,app:{id:1}}))}},{checks:{...proof.checks,check_runs:proof.checks.check_runs.map(c=>({...c,conclusion:'failure'}))}}])assert.throws(()=>call('merge-authorize',{...proof,...patch}));j.testReports.pop();assert.throws(()=>call('merge-authorize',proof));});
