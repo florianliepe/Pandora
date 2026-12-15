@@ -16,7 +16,7 @@ const contention=value=>(value?.body?.code||value?.code)==='storage_lease_conten
 async function call(operation,eventId,runId,body={}){
  const {url,token}=config(),payload=JSON.stringify(requestEnvelope(operation,eventId,runId,body));
  for(let attempt=1;attempt<=3;attempt++){
-  const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-Pandora-Worker':token},body:payload,signal:AbortSignal.timeout(['merge','publish'].includes(operation)?180000:30000)});
+  const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-Pandora-Worker':token},body:payload,signal:AbortSignal.timeout(['merge','publish'].includes(operation)?180000:90000)});
   const value=await response.json().catch(()=>null),status=Number(value?.status||response.status);
   if(response.ok&&status>=200&&status<300)return value?.body??value;
   if(status===409&&contention(value)&&attempt<3){await new Promise(resolvePromise=>setTimeout(resolvePromise,attempt*250));continue;}
