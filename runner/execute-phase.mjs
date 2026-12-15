@@ -9,7 +9,7 @@ import {assertEventId} from './protocol.mjs';
 
 export async function executePhase({phase,job,execute,send,assess=assessEvidence,planFor=resolveMeidsEvidencePlan}){
  if(!['reproduction','candidate','post_deployment'].includes(phase))throw Error('Invalid execution phase');
- const ready=assess(job);if(!ready.ready)throw Error(ready.reason);
+ const ready=assess(job,phase);if(!ready.ready)throw Error(ready.reason);
  const targets=phase==='post_deployment'?job.verificationBasis?.targets:[null];
  if(!targets?.length)throw Error('Verified deployment targets missing');
  const reports=[];

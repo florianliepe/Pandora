@@ -5,12 +5,22 @@ import {execFileSync} from 'node:child_process';
 import {assertEventId} from './protocol.mjs';
 import {resolveMeidsEvidencePlan} from './evidence/meids-catalog.mjs';
 
-export function assessEvidence(job){
+export function assessEvidence(job,phase){
  try{
-  if(job.publication && (job.publication.state!=='completed'||job.mergeAttempt||
+  const verifying=phase==='post_deployment';
+  if(verifying){
+   const a=job.mergeAttempt,p=job.pullObservation,b=job.verificationBasis;
+   if(job.executionPhase!=='verification'||!job.publication||a?.state!=='completed'||
+      !p?.merged||!(/^[a-f0-9]{40}$/).test(a.mergeSha)||p.mergeSha!==a.mergeSha||
+      a.headSha!==job.publication.headSha||a.pullNumber!==job.publication.pullNumber||
+      !b?.targets?.length||b.targets.length!==job.deploymentPlan?.targets?.length||
+      !job.deploymentPlan.targets.every(id=>b.targets.some(t=>t.targetId===id&&t.verified===true&&t.commit===a.mergeSha)))
+     throw Error('Confirmed merge and matching verified deployment required');
+  }
+  if(job.publication && (job.publication.state!=='completed'||(!verifying&&job.mergeAttempt)||
      !job.pullObservation?.correlationVerified||job.pullObservation.stale||
      job.pullObservation.headSha!==job.publication.headSha||job.pullRequest?.number!==job.publication.pullNumber||
-     job.pullObservation.merged)) throw Error('Published candidate cannot be resumed safely');
+     (!verifying&&job.pullObservation.merged))) throw Error('Published candidate cannot be resumed safely');
   resolveMeidsEvidencePlan(job,{phase:'reproduction',kind:'regression',environment:'isolated-meids'});
   for(const kind of ['regression','integration','browser'])resolveMeidsEvidencePlan(job,{phase:'candidate',kind,environment:'isolated-meids'});
   if(!job.deploymentPlan?.targets?.length)throw Error('Reviewed deployment targets are not configured');
