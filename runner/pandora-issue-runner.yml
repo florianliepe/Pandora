@@ -123,11 +123,12 @@ jobs:
         if: ${{ steps.evidence.outputs.ready == 'true' }}
         run: |
           sudo useradd --create-home --shell /bin/bash pandora-codex
-          sudo chown -R pandora-codex:pandora-codex source
+          sudo install -d -o pandora-codex -m 0700 /tmp/pandora-candidate
+          git -C source archive HEAD | sudo -u pandora-codex tar -x -C /tmp/pandora-candidate
+          sudo -u pandora-codex test -w /tmp/pandora-candidate/frontend/index.html
           # The action reads the prompt before it switches to the sandbox user.
           install -m 0400 .runner/private/prompt.txt "$RUNNER_TEMP/pandora-prompt.txt"
           test -r "$RUNNER_TEMP/pandora-prompt.txt"
-          git config --global --add safe.directory "$GITHUB_WORKSPACE/source"
 
       - name: Implement bounded candidate
         if: ${{ steps.evidence.outputs.ready == 'true' }}
@@ -135,7 +136,7 @@ jobs:
         uses: openai/codex-action@c05cfd74ad95c626cdf05c6685e62becc3bf7813
         with:
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
-          working-directory: source
+          working-directory: /tmp/pandora-candidate
           permission-profile: ":workspace"
           safety-strategy: unprivileged-user
           codex-user: pandora-codex
@@ -155,7 +156,11 @@ jobs:
       - name: Verify candidate policy
         if: ${{ steps.evidence.outputs.ready == 'true' }}
         shell: bash
-        run: node runner/verify-source.mjs diff --event-id "$EVENT_ID" --root source
+        run: |
+          set -euo pipefail
+          # Only transfer the reviewed public HTML. Never trust a model-controlled Git tree.
+          sudo -u pandora-codex python3 -I -c 'import os,sys,stat; f=os.open("/tmp/pandora-candidate/frontend/index.html",os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK); assert stat.S_ISREG(os.fstat(f).st_mode); sys.stdout.buffer.write(os.read(f,2000001))' > source/frontend/index.html
+          node runner/verify-source.mjs diff --event-id "$EVENT_ID" --root source
 
       - name: Prepare bounded source publication proposal
         if: ${{ steps.evidence.outputs.ready == 'true' }}

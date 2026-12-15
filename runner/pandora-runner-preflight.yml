@@ -59,13 +59,17 @@ jobs:
         timeout-minutes: 3
         with:
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
-          permission-profile: ":read-only"
+          permission-profile: ":workspace"
           safety-strategy: unprivileged-user
           codex-user: pandora-codex
           working-directory: /tmp/pandora-provider
-          prompt: "Return only the word READY. Do not read repository files."
+          prompt: "In this empty scratch directory use the shell to write exactly READY to a file named probe.txt and read it back. Return READY only on success."
           output-file: /tmp/pandora-provider/result.txt
           effort: low
+
+      - name: Verify isolated shell and file access
+        if: ${{ inputs.mode == 'provider' }}
+        run: sudo -u pandora-codex grep -xq READY /tmp/pandora-provider/probe.txt
 
       - name: Wait for explicit cancellation
         if: ${{ inputs.mode == 'cancellation' }}
