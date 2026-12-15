@@ -73,12 +73,14 @@ test('email login, project, issue, search, test case and execution',async({page}
   await page.getByLabel('Production frontend',{exact:true}).check();
   await page.getByLabel('Production backend',{exact:true}).check();
   await page.getByRole('button',{name:'Save targets',exact:true}).click();
+  await expect(page.getByText('Deployment targets saved',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'<script>literal issue title</script>',exact:true}).click();
   await expect(page.getByText('production frontend: awaiting revision evidence',{exact:true})).toBeVisible();
   await expect(page.getByText('production backend: awaiting revision evidence',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Link fix PR',exact:true}).click();
   await page.getByLabel('Pull request number').fill('42');
   await page.getByRole('button',{name:'Request link verification',exact:true}).click();
+  await expect(page.getByText('PR link requested. Reopen the issue after the next pipeline poll.',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'<script>literal issue title</script>',exact:true}).click();
   await expect(page.getByText('PR #42 · awaiting GitHub verification.',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Request fix & tests',exact:true}).click();
