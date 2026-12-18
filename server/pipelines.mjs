@@ -1,4 +1,5 @@
 import {pendingPulls,pullRequests,observePulls} from './delivery-observations.mjs';
+import {pendingGitLab,observeGitLab} from './gitlab-observations.mjs';
 // Fixed, reviewed read-only sources. No client-provided URLs or arbitrary repositories.
 export const repositories=['florianliepe/meids-app','florianliepe/meids-agent-configs'];
 export const workflows=[
@@ -41,16 +42,19 @@ export function normalizeEvidence(initial,details,observedAt){
  }else errors.push('Versioned UAT evidence unavailable');
  return {observedAt,sources,runs,uat,errors};
 }
-export function pipelineWorker(s,request){
+export function pipelineWorker(s,request,current=()=>false){
  const err=(status,message)=>{throw Object.assign(Error(message),{status});};
  if(request.method!=='POST')err(405,'Internal worker requires POST');
- if(request.path==='/automation/pipelines/targets')return {pulls:pendingPulls(s),targets:s.projects.filter(p=>!p.deletedAt&&p.pipelineConnection?.enabled).slice(0,10).map(p=>({projectId:p.id,revision:p.pipelineConnection.revision})),observedAt:new Date().toISOString()};
+ if(request.path==='/automation/pipelines/targets')return {pulls:pendingPulls(s),gitlab:pendingGitLab(s,current),targets:s.projects.filter(p=>!p.deletedAt&&p.pipelineConnection?.enabled).slice(0,10).map(p=>({projectId:p.id,revision:p.pipelineConnection.revision})),observedAt:new Date().toISOString()};
  if(request.path!=='/automation/pipelines/complete')err(404,'Unknown pipeline operation');
  const b=request.body||{};if(!Array.isArray(b.initial)||!Array.isArray(b.details)||b.initial.length>5||b.details.length>20||!Array.isArray(b.targets)||b.targets.length>10||!date(b.observedAt)||Date.parse(b.observedAt)>Date.now()+60000||Date.parse(b.observedAt)<Date.now()-600000)err(400,'Invalid pipeline observation');
+ if(b.gitlab!==undefined&&(!Array.isArray(b.gitlab)||b.gitlab.length>10))err(400,'Invalid GitLab evidence');
  const snapshot=normalizeEvidence(b.initial,b.details,b.observedAt);if(JSON.stringify(snapshot).length>90000)err(413,'Pipeline evidence exceeds capacity');
  let applied=0;for(const target of b.targets){const p=s.projects.find(p=>p.id===target.projectId&&!p.deletedAt&&p.pipelineConnection?.enabled&&p.pipelineConnection.revision===target.revision);if(!p||p.pipelineEvidence?.observedAt>=b.observedAt)continue;
  // Keep last successful evidence on partial outages, explicitly mark it stale.
  const previous=p.pipelineEvidence;const unavailable=new Set(workflows.filter(w=>!b.initial.some(r=>r.kind==='runs'&&r.workflowId===w.id&&r.status===200)).map(w=>w.id));
  p.pipelineEvidence={...snapshot,runs:[...snapshot.runs,...(previous?.runs||[]).filter(r=>unavailable.has(r.workflowId)).map(r=>({...r,stale:true}))],uat:snapshot.uat||(previous?.uat?{...previous.uat,stale:true}:null)};applied++;}
- const pullsApplied=observePulls(s,b.details,b.observedAt);return {applied,pullsApplied};
+ const pullsApplied=observePulls(s,b.details,b.observedAt);
+ const gitlabApplied=observeGitLab(s,b.gitlab||[],b.observedAt,current);
+ return b.gitlab===undefined?{applied,pullsApplied}:{applied,pullsApplied,gitlabApplied};
 }

@@ -2,6 +2,7 @@ import {issueAutomationWorker} from './issue-automation-worker.mjs';
 import {deploymentWorker} from './deployment-worker.mjs';
 import {deliveryWorker} from './delivery-worker.mjs';
 import {pipelineWorker} from './pipelines.mjs';
+import {evidenceCurrent} from './delivery.mjs';
 import {z} from 'zod/v3';
 import {id,now,audit,fail} from './domain.mjs';
 export const cadenceSchema=z.object({enabled:z.boolean(),startDate:z.string().date(),lengthDays:z.number().int().min(7).max(42),lookahead:z.number().int().min(1).max(6)}).strict();
@@ -31,7 +32,7 @@ export function workerRequest(s,request){
  if(request.path.startsWith('/automation/issues/'))return issueAutomationWorker(s,request);
  if(request.path.startsWith('/automation/deployments/'))return deploymentWorker(s,request);
  if(request.path.startsWith('/automation/delivery/'))return deliveryWorker(s,request);
- if(request.path.startsWith('/automation/pipelines/'))return pipelineWorker(s,request);
+ if(request.path.startsWith('/automation/pipelines/'))return pipelineWorker(s,request,evidenceCurrent);
  if(request.method!=='POST')fail(405,'Internal worker requires POST');
  if(request.path==='/automation/claim'){
   for(const p of s.projects)ensureIterations(s,p);

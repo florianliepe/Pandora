@@ -1,7 +1,7 @@
 import {automationView,setIssueAutomation,recordIssueEvent} from './issue-automation.mjs';
 import {selectDeploymentTargets} from './deployment-worker.mjs';
 import {queueDelivery,queueVerification,decideDelivery,deliveryClosureGate,reopenIssueDeliveries} from './delivery-worker.mjs';
-import {prepareDelivery,deliveryContext,cancelDelivery,publicJob,requestPullLink} from './delivery.mjs';
+import {prepareDelivery,deliveryContext,cancelDelivery,publicJob,requestPullLink,requestGitLabLink} from './delivery.mjs';
 import {queueTests,evidenceFields,derivedTestStatus,syncTestStatuses,cadenceSchema,ensureIterations,iterationSuggestion} from './quality.mjs';
 import {createHash,randomBytes,randomInt,timingSafeEqual} from 'node:crypto';
 import {z} from 'zod/v3';
@@ -78,6 +78,7 @@ const mailReady=!!deliverMail;
   app.post('/api/projects/:projectId/deliveries/:id/verification',async(req,res)=>{const {version}=z.object({version:z.number().int().positive()}).strict().parse(req.body);res.json(await store.change(s=>queueVerification(s,req.params.projectId,req.params.id,req.user.id,version)));});
   app.post('/api/projects/:projectId/deliveries/:id/decision',async(req,res)=>res.json(await store.change(s=>decideDelivery(s,req.params.projectId,req.params.id,req.user.id,req.body))));
   app.put('/api/projects/:projectId/deliveries/:id/pull',async(req,res)=>res.json(await store.change(s=>requestPullLink(s,req.params.projectId,req.params.id,req.user.id,req.body))));
+  app.put('/api/projects/:projectId/deliveries/:id/gitlab',async(req,res)=>res.json(await store.change(s=>requestGitLabLink(s,req.params.projectId,req.params.id,req.user.id,req.body))));
   app.get('/api/projects/:projectId/deliveries/:id/context',async(req,res)=>{const s=await store.read();res.json(deliveryContext(s,req.params.projectId,req.params.id,req.user.id));});
   app.post('/api/projects/:projectId/deliveries/:id/cancel',async(req,res)=>{const {version}=z.object({version:z.number().int().positive()}).strict().parse(req.body);res.json(await store.change(s=>cancelDelivery(s,req.params.projectId,req.params.id,req.user.id,version)));});
   app.put('/api/projects/:projectId/pipelines',async(req,res)=>{const input=z.object({enabled:z.boolean(),revision:z.number().int().min(0)}).strict().parse(req.body);await store.change(s=>{const p=req.params.projectId;permit(s,p,req.user.id,['owner']);const project=s.projects.find(x=>x.id===p);if((project.pipelineConnection?.revision||0)!==input.revision)fail(409,'Connection changed; reload before saving');if(input.enabled&&s.projects.filter(x=>!x.deletedAt&&x.pipelineConnection?.enabled&&x.id!==p).length>=10)fail(400,'Pilot connection capacity reached');project.pipelineConnection={preset:'intellectual-twin',enabled:input.enabled,revision:input.revision+1};project.version++;project.updatedAt=now();audit(s,p,req.user.id,'pipelines.connection_updated',p,null,project.pipelineConnection);});res.json({ok:true});});
