@@ -2,6 +2,7 @@ import {z} from 'zod/v3';
 import {createHash} from 'node:crypto';
 import {id,now,fail,permit,member,audit} from './domain.mjs';
 import {repositories} from './pipelines.mjs';
+import {canLinkGitLab} from './gitlab-observations.mjs';
 const sha=z.string().regex(/^[a-f0-9]{40}$/);
 const requestSchema=z.object({repository:z.enum(repositories),issueVersion:z.number().int().positive(),requestId:z.string().uuid()}).strict();
 const reportFields=['id','title','description','type','priority','severity','steps','expected','actual','environment','mitigation','notes','version','evidenceRevision'];
@@ -35,3 +36,17 @@ export function deliveryContext(s,projectId,jobId,userId){member(s,projectId,use
 export function cancelDelivery(s,projectId,jobId,userId,version){permit(s,projectId,userId,['owner','developer']);const job=(s.deliveries||[]).find(j=>j.projectId===projectId&&j.id===jobId);if(!job)fail(404,'Handoff not found');if(job.version!==version)fail(409,'Handoff changed; reload');if(!['prepared','queued','running','needs_input','failed'].includes(job.state))fail(409,'This handoff cannot be cancelled');job.state='cancelled';delete job.lease;job.version++;job.cancelledAt=now();audit(s,projectId,userId,'delivery.cancelled',job.id);return publicJob(s,job);}
 
 export function requestPullLink(s,projectId,jobId,userId,raw){permit(s,projectId,userId,['owner','developer']);const input=z.object({number:z.number().int().positive().max(1000000000),version:z.number().int().positive()}).strict().parse(raw);const job=(s.deliveries||[]).find(j=>j.id===jobId&&j.projectId===projectId);if(!job)fail(404,'Handoff not found');if(job.version!==input.version)fail(409,'Handoff changed; reload');if(job.state==='cancelled')fail(409,'Handoff is cancelled');if(!evidenceCurrent(s,job))fail(409,'Issue evidence changed; prepare a new handoff');const p=s.projects.find(p=>p.id===projectId);if(!p.pipelineConnection?.enabled||p.pipelineConnection.revision!==job.connectionRevision)fail(409,'Repository connection changed; prepare a new handoff');job.pullRequest={number:input.number,revision:(job.pullRequest?.revision||0)+1,requestedAt:now()};delete job.pullObservation;job.version++;audit(s,projectId,userId,'delivery.pull_link_requested',job.id,null,{number:input.number,repository:job.repository});return publicJob(s,job);}
+export function requestGitLabLink(s,projectId,jobId,userId,raw){
+ permit(s,projectId,userId,['owner','developer']);
+ const input=z.object({iid:z.number().int().positive().max(1000000000),version:z.number().int().positive()}).strict().parse(raw);
+ const job=(s.deliveries||[]).find(j=>j.id===jobId&&j.projectId===projectId);
+ if(!job)fail(404,'Handoff not found');
+ if(job.version!==input.version||job.state!=='prepared'||!canLinkGitLab(job)||!evidenceCurrent(s,job))fail(409,'GitLab evidence requires a current, prepared manual Me.IDs handoff');
+ const p=s.projects.find(p=>p.id===projectId);
+ if(!p.pipelineConnection?.enabled||p.pipelineConnection.revision!==job.connectionRevision)fail(409,'Repository connection changed; prepare a new handoff');
+ job.gitlabLink={iid:input.iid,revision:(job.gitlabLink?.revision||0)+1,requestedAt:now()};
+ delete job.gitlabObservation;
+ job.version++;
+ audit(s,projectId,userId,'delivery.gitlab_link_requested',job.id,null,{iid:input.iid});
+ return publicJob(s,job);
+}
